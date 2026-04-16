@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NeverForget — UPSC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <script src="/static/theme.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = NF_TAILWIND_CONFIG;</script>
+  <link rel="stylesheet" href="/static/theme.css"/>
+</head>
+<body class="nf-noise min-h-screen font-body bg-nf-bg text-nf-text">
+
+<!-- Setup Modal -->
+<div id="setupModal" class="fixed inset-0 flex items-center justify-center z-50 hidden"
+  style="background: var(--nf-overlay);">
+  <div class="bg-nf-card rounded-2xl p-8 w-full max-w-md mx-4 border border-nf-border-h relative"
+    style="box-shadow: var(--nf-shadow-lg);">
+    <button onclick="document.getElementById('setupModal').classList.add('hidden')"
+      class="absolute top-4 right-4 text-nf-text-3 hover:text-nf-text text-xl leading-none transition">✕</button>
+    <h2 class="text-2xl font-bold mb-1 text-nf-text">Welcome to NeverForget</h2>
+    <p class="text-nf-text-2 mb-6 text-sm">Set your exam to get started.</p>
+    <div class="space-y-4">
+      <div>
+        <label class="text-xs text-nf-text-2 uppercase tracking-wider">Your Name</label>
+        <input id="setupName" type="text" placeholder="e.g. Rahul" value="Student"
+          class="nf-focus mt-1 w-full bg-nf-input border border-nf-border-h rounded-lg px-4 py-2.5 text-nf-text focus:outline-none placeholder-nf-text-4"/>
+      </div>
+      <div>
+        <label class="text-xs text-nf-text-2 uppercase tracking-wider">Exam Name</label>
+        <input id="setupExam" type="text" placeholder="e.g. UPSC Prelims 2026" value="UPSC Prelims 2026"
+          class="nf-focus mt-1 w-full bg-nf-input border border-nf-border-h rounded-lg px-4 py-2.5 text-nf-text focus:outline-none placeholder-nf-text-4"/>
+      </div>
+      <div>
+        <label class="text-xs text-nf-text-2 uppercase tracking-wider">Exam Date</label>
+        <input id="setupDate" type="date"
+          class="nf-focus mt-1 w-full bg-nf-input border border-nf-border-h rounded-lg px-4 py-2.5 text-nf-text focus:outline-none placeholder-nf-text-4"/>
+      </div>
+      <button onclick="saveSetup()"
+        class="w-full bg-nf-primary hover:bg-nf-primary-h text-nf-text font-semibold py-3 rounded-lg transition">
+        Start Preparing →
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Main App -->
+<div class="max-w-4xl mx-auto px-4 py-8">
+
+  <!-- Header -->
+  <div class="flex justify-between items-center mb-8">
+    <div>
+      <h1 class="text-2xl font-heading font-bold tracking-tight nf-logo">NeverForget</h1>
+      <p id="examLabel" class="text-nf-text-2 text-sm mt-0.5">UPSC Revision OS</p>
+    </div>
+    <div class="flex gap-3 items-center">
+      <a href="/cards" class="bg-nf-card-alt hover:bg-nf-border text-nf-text-2 hover:text-nf-text text-sm font-medium px-4 py-2 rounded-lg transition">My Cards</a>
+      <a href="/add" class="bg-nf-primary hover:bg-nf-primary-h text-nf-text text-sm font-medium px-4 py-2 rounded-lg transition">+ Add Content</a>
+      <button onclick="document.getElementById('setupModal').classList.remove('hidden')"
+        class="bg-nf-card-alt hover:bg-nf-border text-nf-text-2 hover:text-nf-text text-sm px-4 py-2 rounded-lg transition">Settings</button>
+      <button onclick="localStorage.clear(); window.location.href='/login'"
+        class="bg-nf-card-alt hover:bg-nf-border text-nf-text-3 hover:text-red-500 text-sm px-4 py-2 rounded-lg transition">Logout</button>
+    </div>
+  </div>
+
+  <!-- Time Travel (temporary testing tool) -->
+  <div id="timeTravelBar" class="rounded-xl px-4 py-3 mb-4"
+    style="background: var(--nf-warning-bg); border: 1px solid var(--nf-warning-border);">
+    <div class="flex items-center gap-3 flex-wrap">
+      <span class="text-sm font-medium" style="color: var(--nf-warning-text);">🕐 Time Travel</span>
+      <input id="simDate" type="date"
+        onkeydown="if(event.key==='Enter') simulateDate()"
+        class="nf-focus bg-nf-card border rounded-lg px-3 py-1.5 text-sm text-nf-text focus:outline-none"
+        style="border-color: var(--nf-warning-border); color-scheme: dark;"/>
+      <button id="goBtn" onclick="simulateDate()"
+        class="text-nf-text text-xs font-medium px-3 py-1.5 rounded-lg transition hover:opacity-90"
+        style="background: var(--nf-warning-text);">Go to date</button>
+      <button onclick="resetDate()"
+        class="text-xs transition" style="color: var(--nf-warning-text);">Reset to today</button>
+      <span id="simLabel" class="text-xs hidden" style="color: var(--nf-warning-text);">Viewing: <strong id="simDateLabel"></strong></span>
+    </div>
+  </div>
+
+  <!-- Exam Countdown + Session Card -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+
+    <!-- Countdown -->
+    <div class="bg-nf-card border border-nf-border rounded-2xl p-6" style="box-shadow: var(--nf-shadow);">
+      <p class="text-nf-text-2 text-xs uppercase tracking-wider mb-1">Days to Exam</p>
+      <div id="daysCount" class="text-6xl font-bold text-nf-accent">—</div>
+      <p id="examName" class="text-nf-text-2 text-sm mt-2">Set your exam date</p>
+    </div>
+
+    <!-- Today's Session -->
+    <div class="bg-nf-card border border-nf-border rounded-2xl p-6 flex flex-col justify-between" style="box-shadow: var(--nf-shadow);">
+      <div>
+        <p class="text-nf-text-2 text-xs uppercase tracking-wider mb-1">Today's Session</p>
+        <div id="dueCount" class="text-4xl font-bold text-nf-text">0 <span class="text-lg text-nf-text-3 font-normal">cards</span></div>
+        <p id="estMinutes" class="text-nf-text-2 text-sm mt-1">~0 minutes</p>
+      </div>
+      <a href="/study" id="startBtn"
+        class="mt-4 block text-center bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl transition">
+        Start Revision →
+      </a>
+    </div>
+  </div>
+
+  <!-- Stats Row -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+    <div class="nf-lift bg-nf-card border border-nf-border rounded-xl p-4 text-center" style="box-shadow: var(--nf-shadow);">
+      <div id="totalCards" class="text-2xl font-bold text-nf-text">0</div>
+      <p class="text-nf-text-3 text-xs mt-1">Total Cards</p>
+    </div>
+    <div class="nf-lift bg-nf-card border border-nf-border rounded-xl p-4 text-center" style="box-shadow: var(--nf-shadow);">
+      <div id="retentionRate" class="text-2xl font-bold text-yellow-400">0%</div>
+      <p class="text-nf-text-3 text-xs mt-1">Retention Rate</p>
+    </div>
+    <div class="nf-lift bg-nf-card border border-nf-border rounded-xl p-4 text-center" style="box-shadow: var(--nf-shadow);">
+      <div id="streakDays" class="text-2xl font-bold text-orange-400">0</div>
+      <p class="text-nf-text-3 text-xs mt-1">Day Streak 🔥</p>
+      <p class="text-nf-text-4 text-[10px] mt-0.5">Best: <span id="longestStreak">0</span>d</p>
+    </div>
+    <div class="nf-lift bg-nf-card border border-nf-border rounded-xl p-4 text-center" style="box-shadow: var(--nf-shadow);">
+      <div id="reviewsToday" class="text-2xl font-bold text-green-400">0</div>
+      <p class="text-nf-text-3 text-xs mt-1">Reviewed Today</p>
+      <p class="text-nf-text-4 text-[10px] mt-0.5"><span id="totalReviewDays">0</span> days studied</p>
+    </div>
+  </div>
+
+  <!-- At Risk Banner -->
+  <div id="atRiskBanner" class="hidden rounded-xl p-4 mb-6 flex items-center gap-3"
+    style="background: var(--nf-error-bg); border: 1px solid var(--nf-error-border);">
+    <span class="text-2xl">⚠️</span>
+    <div>
+      <p class="font-semibold text-sm" id="atRiskText" style="color: var(--nf-error-text);">Cards at risk of being forgotten</p>
+      <p class="text-xs" style="color: var(--nf-error-text);">These cards need revision before your exam</p>
+    </div>
+  </div>
+
+  <!-- Subject Coverage -->
+  <div class="bg-nf-card border border-nf-border rounded-2xl p-6" style="box-shadow: var(--nf-shadow);">
+    <h2 class="text-base font-semibold mb-4 text-nf-text">Syllabus Coverage</h2>
+    <div id="coverageList" class="space-y-3">
+      <p class="text-nf-text-3 text-sm">Add content to see coverage.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API = '';
+let simulatedDate = null;
+
+// ── Auth helper ──
+const TOKEN = localStorage.getItem('nf_token');
+if (!TOKEN) window.location.href = '/login';
+function authHeaders(extra = {}) {
+  return { 'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json', ...extra };
+}
+function handleAuthError(res) {
+  if (res.status === 401) { localStorage.clear(); window.location.href = '/login'; }
+  return res;
+}
+
+const STATUS_COLOR = {
+  strong: 'nf-bar-strong',
+  on_track: 'nf-bar-on-track',
+  behind: 'nf-bar-behind',
+  critical: 'nf-bar-critical',
+};
+
+function simulateDate() {
+  const d = document.getElementById('simDate').value;
+  if (!d) {
+    alert('Pick a date first');
+    return;
+  }
+  simulatedDate = d;
+  document.getElementById('simLabel').classList.remove('hidden');
+  document.getElementById('simDateLabel').textContent = new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  loadDashboard();
+}
+
+function resetDate() {
+  simulatedDate = null;
+  document.getElementById('simDate').value = '';
+  document.getElementById('simLabel').classList.add('hidden');
+  loadDashboard();
+}
+
+async function loadDashboard() {
+  try {
+    const params = new URLSearchParams();
+    if (simulatedDate) params.set('simulate_date', simulatedDate);
+    const res = handleAuthError(await fetch(`${API}/dashboard/?${params}`, { headers: authHeaders() }));
+    const d = await res.json();
+
+    // Countdown
+    document.getElementById('daysCount').textContent = d.days_to_exam ?? '—';
+    document.getElementById('examName').textContent = d.user.exam_name || 'Set your exam date';
+    document.getElementById('examLabel').textContent = d.user.exam_name || 'UPSC Revision OS';
+
+    // Session
+    document.getElementById('dueCount').innerHTML = `${d.due_today} <span class="text-lg text-nf-text-3 font-normal">cards</span>`;
+    document.getElementById('estMinutes').textContent = `~${d.estimated_session_minutes} minutes`;
+
+    const startBtn = document.getElementById('startBtn');
+    const examSprint = d.days_to_exam !== null && d.days_to_exam <= 14 && d.cards_at_risk > 0;
+
+    if (examSprint) {
+      // Exam is close + at-risk cards → sprint mode takes over
+      startBtn.textContent = `Exam Sprint — ${d.cards_at_risk} At-Risk Cards`;
+      startBtn.href = '/study?mode=sprint';
+      startBtn.classList.remove('bg-nf-card-alt', 'bg-emerald-600', 'hover:bg-emerald-500');
+      startBtn.classList.add('bg-orange-600', 'hover:bg-orange-500');
+    } else if (d.due_today === 0) {
+      startBtn.textContent = 'All done for today ✓';
+      startBtn.href = '#';
+      startBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500', 'bg-orange-600', 'hover:bg-orange-500');
+      startBtn.classList.add('bg-nf-card-alt');
+    } else {
+      startBtn.textContent = 'Start Revision →';
+      startBtn.href = simulatedDate ? `/study?sim=${simulatedDate}` : '/study';
+      startBtn.classList.remove('bg-nf-card-alt', 'bg-orange-600', 'hover:bg-orange-500');
+      startBtn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
+    }
+
+    // Stats
+    document.getElementById('totalCards').textContent = d.total_cards;
+    document.getElementById('retentionRate').textContent = d.retention_rate + '%';
+    document.getElementById('streakDays').textContent = d.streak_days;
+    document.getElementById('longestStreak').textContent = d.longest_streak || 0;
+    document.getElementById('reviewsToday').textContent = d.reviews_today || 0;
+    document.getElementById('totalReviewDays').textContent = d.total_review_days || 0;
+
+    // At risk
+    if (d.cards_at_risk > 0) {
+      document.getElementById('atRiskBanner').classList.remove('hidden');
+      document.getElementById('atRiskText').textContent = `${d.cards_at_risk} cards at risk of being forgotten`;
+    } else {
+      document.getElementById('atRiskBanner').classList.add('hidden');
+    }
+
+    // Coverage
+    const list = document.getElementById('coverageList');
+    if (d.subject_coverage && d.subject_coverage.length > 0) {
+      list.innerHTML = d.subject_coverage.map(s => {
+        const barColor = STATUS_COLOR[s.status] || 'nf-bar-behind';
+        const pct = Math.min(100, s.retention_pct);
+        const label = s.total_cards === 0 ? 'No cards yet' : `${s.total_cards} cards · ${s.retention_pct}% retention`;
+        const statusBadge = s.total_cards === 0 ? '' :
+          `<span class="text-xs px-2 py-0.5 rounded-full ${badgeBg(s.status)}">${s.status.replace('_', ' ')}</span>`;
+        return `
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-sm text-nf-text-2">${s.subject}</span>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-nf-text-3">${label}</span>
+                ${statusBadge}
+              </div>
+            </div>
+            <div class="w-full bg-nf-card-alt rounded-full h-2">
+              <div class="${barColor} h-2 rounded-full transition-all duration-500" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // Check if first visit (no name set)
+    if (!d.user.exam_date) {
+      document.getElementById('setupModal').classList.remove('hidden');
+    }
+
+  } catch (e) {
+    console.error('Dashboard load failed:', e);
+  }
+}
+
+function badgeBg(status) {
+  const map = { strong: 'nf-badge nf-badge-strong', on_track: 'nf-badge nf-badge-on-track',
+    behind: 'nf-badge nf-badge-behind', critical: 'nf-badge nf-badge-critical' };
+  return map[status] || 'nf-badge nf-badge-new';
+}
+
+async function saveSetup() {
+  const name = document.getElementById('setupName').value.trim() || 'Student';
+  const examName = document.getElementById('setupExam').value.trim() || 'UPSC Prelims 2026';
+  const examDate = document.getElementById('setupDate').value;
+
+  await fetch(`${API}/dashboard/user`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ name, exam_name: examName, exam_date: examDate || null }),
+  });
+
+  document.getElementById('setupModal').classList.add('hidden');
+  loadDashboard();
+}
+
+loadDashboard();
+</script>
+</body>
+</html>

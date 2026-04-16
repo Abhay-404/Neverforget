@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Study Session — NeverForget</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <script src="/static/theme.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = NF_TAILWIND_CONFIG;</script>
+  <link rel="stylesheet" href="/static/theme.css"/>
+</head>
+<body class="nf-noise min-h-screen font-body bg-nf-bg text-nf-text">
+
+<!-- Empty State -->
+<div id="emptyState" class="hidden max-w-md mx-auto text-center py-32 px-4">
+  <div class="text-6xl mb-4">✅</div>
+  <h2 class="text-2xl font-bold mb-2 font-heading text-nf-text">All done for today!</h2>
+  <p class="text-nf-text-2 mb-6">You've reviewed everything scheduled for today. Come back tomorrow to continue.</p>
+  <a href="/" class="bg-nf-primary hover:bg-nf-primary-h text-white font-semibold px-6 py-3 rounded-xl transition">Back to Dashboard</a>
+</div>
+
+<!-- Session Complete -->
+<div id="completeState" class="hidden max-w-md mx-auto text-center py-32 px-4">
+  <div class="text-6xl mb-4">🎯</div>
+  <h2 class="text-2xl font-bold mb-2 font-heading text-nf-text">Session Complete!</h2>
+  <p class="text-nf-text-2 mb-2" id="completeSummary"></p>
+  <div class="grid grid-cols-2 gap-3 my-6 text-left">
+    <div class="nf-lift bg-nf-card border border-nf-border rounded-2xl p-4 text-center" style="box-shadow: var(--nf-shadow);">
+      <div id="statsEasy" class="text-2xl font-bold text-green-400">0</div>
+      <p class="text-nf-text-3 text-xs mt-1">Easy / Got It</p>
+    </div>
+    <div class="nf-lift bg-nf-card border border-nf-border rounded-2xl p-4 text-center" style="box-shadow: var(--nf-shadow);">
+      <div id="statsHard" class="text-2xl font-bold text-red-400">0</div>
+      <p class="text-nf-text-3 text-xs mt-1">Hard / Again</p>
+    </div>
+  </div>
+  <a href="/" class="block bg-nf-primary hover:bg-nf-primary-h text-white font-semibold px-6 py-3 rounded-xl transition">Back to Dashboard</a>
+</div>
+
+<!-- Study Session UI -->
+<div id="sessionUI" class="hidden max-w-2xl mx-auto px-4 py-8">
+
+  <!-- Header -->
+  <div class="flex justify-between items-center mb-6">
+    <a href="/" class="text-nf-text-3 hover:text-nf-text text-sm transition">← Dashboard</a>
+    <div class="text-sm text-nf-text-2">
+      Card <span id="currentIndex">1</span> of <span id="totalCards">0</span>
+    </div>
+  </div>
+
+  <!-- Progress Bar -->
+  <div class="w-full bg-nf-card-alt rounded-full h-1.5 mb-6">
+    <div id="progressBar" class="bg-nf-primary h-1.5 rounded-full transition-all duration-300" style="width:0%"></div>
+  </div>
+
+  <!-- Subject Tag -->
+  <div class="flex gap-2 mb-4">
+    <span id="subjectTag" class="text-xs nf-badge nf-badge-new px-3 py-1 rounded-full"></span>
+    <span id="topicTag" class="text-xs bg-nf-card-alt text-nf-text-3 px-3 py-1 rounded-full"></span>
+    <span id="typeTag" class="text-xs px-3 py-1 rounded-full"></span>
+  </div>
+
+  <!-- FLASHCARD UI -->
+  <div id="flashcardUI">
+    <!-- Question -->
+    <div class="bg-nf-card border border-nf-border rounded-2xl p-6 mb-4 min-h-32" style="box-shadow: var(--nf-shadow);">
+      <p class="text-xs text-nf-text-3 uppercase tracking-wider mb-3">Question</p>
+      <p id="cardFront" class="text-lg text-nf-text leading-relaxed"></p>
+    </div>
+
+    <!-- Hint (hidden by default) -->
+    <div id="hintBox" class="hidden bg-nf-card-alt border border-nf-border-h rounded-xl px-4 py-3 mb-4">
+      <p class="text-xs text-nf-text-3 uppercase tracking-wider mb-1">Hint</p>
+      <p id="cardHint" class="text-sm text-nf-text-2 italic"></p>
+    </div>
+
+    <!-- Answer (hidden until reveal) -->
+    <div id="answerBox" class="hidden bg-nf-card rounded-2xl p-6 mb-4" style="border: 1px solid var(--nf-correct-border); box-shadow: var(--nf-shadow);">
+      <p class="text-xs text-nf-text-3 uppercase tracking-wider mb-3">Answer</p>
+      <p id="cardBack" class="text-base text-nf-text leading-relaxed"></p>
+    </div>
+
+    <!-- Show Answer Button -->
+    <div id="showAnswerBtn">
+      <div class="flex gap-3 mb-2">
+        <button onclick="showHint()" id="hintBtn"
+          class="flex-1 bg-nf-card-alt hover:bg-nf-border text-nf-text-3 text-sm py-3 rounded-xl transition">
+          Show Hint
+        </button>
+        <button onclick="revealAnswer()"
+          class="flex-2 flex-grow bg-nf-primary hover:bg-nf-primary-h text-white font-semibold py-3 px-8 rounded-xl transition">
+          Show Answer
+        </button>
+      </div>
+    </div>
+
+    <!-- Rating Buttons (hidden until answer revealed) -->
+    <div id="ratingButtons" class="hidden">
+      <p class="text-xs text-nf-text-3 text-center mb-3 uppercase tracking-wider">How well did you recall this?</p>
+      <div class="grid grid-cols-4 gap-2">
+        <button onclick="submitRating('again')" class="nf-rating nf-rating-again">
+          <span class="text-lg">Forgot</span>
+        </button>
+        <button onclick="submitRating('hard')" class="nf-rating nf-rating-hard">
+          <span class="text-lg">Struggled</span>
+        </button>
+        <button onclick="submitRating('good')" class="nf-rating nf-rating-good">
+          <span class="text-lg">Easy</span>
+        </button>
+        <button onclick="submitRating('easy')" class="nf-rating nf-rating-easy">
+          <span class="text-lg">Too Easy</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MCQ UI -->
+  <div id="mcqUI" class="hidden">
+    <div class="bg-nf-card border border-nf-border rounded-2xl p-6 mb-4" style="box-shadow: var(--nf-shadow);">
+      <p class="text-xs text-nf-text-3 uppercase tracking-wider mb-3">Question</p>
+      <p id="mcqQuestion" class="text-base text-nf-text leading-relaxed mb-5"></p>
+      <div id="mcqOptions" class="space-y-2"></div>
+    </div>
+
+    <div id="mcqExplanation" class="hidden bg-nf-card border border-nf-border-h rounded-xl p-4 mb-4">
+      <p class="text-xs text-nf-text-3 uppercase tracking-wider mb-2">Explanation</p>
+      <p id="mcqExplanationText" class="text-sm text-nf-text-2 leading-relaxed"></p>
+    </div>
+
+    <div id="mcqRatingButtons" class="hidden">
+      <p class="text-xs text-nf-text-3 text-center mb-3 uppercase tracking-wider">How well did you recall this?</p>
+      <div class="grid grid-cols-4 gap-2">
+        <button onclick="submitRating('again')" class="nf-rating nf-rating-again">
+          <span class="text-lg">Forgot</span>
+        </button>
+        <button onclick="submitRating('hard')" class="nf-rating nf-rating-hard">
+          <span class="text-lg">Struggled</span>
+        </button>
+        <button onclick="submitRating('good')" class="nf-rating nf-rating-good">
+          <span class="text-lg">Easy</span>
+        </button>
+        <button onclick="submitRating('easy')" class="nf-rating nf-rating-easy">
+          <span class="text-lg">Too Easy</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API = '';
+
+// ── Auth helper ──
+const TOKEN = localStorage.getItem('nf_token');
+if (!TOKEN) window.location.href = '/login';
+function authHeaders(extra = {}) {
+  return { 'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json', ...extra };
+}
+function handleAuthError(res) {
+  if (res.status === 401) { localStorage.clear(); window.location.href = '/login'; }
+  return res;
+}
+
+const urlParams = new URLSearchParams(window.location.search);
+const simDate = urlParams.get('sim');
+const sessionMode = urlParams.get('mode'); // 'sprint' or null
+let cards = [];
+let currentIdx = 0;
+let cardStartTime = 0;
+let stats = { easy: 0, hard: 0 };
+
+async function loadSession() {
+  let endpoint;
+  if (sessionMode === 'sprint') {
+    endpoint = `${API}/session/sprint`;
+  } else {
+    const params = new URLSearchParams();
+    if (simDate) params.set('simulate_date', simDate);
+    endpoint = `${API}/session/today?${params}`;
+  }
+
+  const res = handleAuthError(await fetch(endpoint, { headers: authHeaders() }));
+  const data = await res.json();
+  cards = data.cards;
+
+  if (cards.length === 0) {
+    document.getElementById('emptyState').classList.remove('hidden');
+    return;
+  }
+
+  document.getElementById('totalCards').textContent = cards.length;
+  document.getElementById('sessionUI').classList.remove('hidden');
+  showCard(0);
+}
+
+function showCard(idx) {
+  const card = cards[idx];
+  currentIdx = idx;
+  cardStartTime = Date.now();
+
+  // Update header
+  document.getElementById('currentIndex').textContent = idx + 1;
+  document.getElementById('progressBar').style.width = `${((idx) / cards.length) * 100}%`;
+
+  // Subject tags
+  document.getElementById('subjectTag').textContent = card.subject;
+  document.getElementById('topicTag').textContent = card.topic;
+
+  const typeTag = document.getElementById('typeTag');
+  if (card.card_type === 'flashcard') {
+    typeTag.textContent = 'Flashcard';
+    typeTag.className = 'text-xs nf-badge nf-badge-flashcard px-3 py-1 rounded-full';
+  } else {
+    typeTag.textContent = 'MCQ';
+    typeTag.className = 'text-xs nf-badge nf-badge-mcq px-3 py-1 rounded-full';
+  }
+
+  if (card.card_type === 'flashcard') {
+    showFlashcard(card);
+  } else {
+    showMCQ(card);
+  }
+}
+
+function showFlashcard(card) {
+  document.getElementById('flashcardUI').classList.remove('hidden');
+  document.getElementById('mcqUI').classList.add('hidden');
+
+  document.getElementById('cardFront').textContent = card.front;
+  document.getElementById('cardHint').textContent = card.hint || '';
+  document.getElementById('cardBack').textContent = card.back;
+
+  // Reset state
+  document.getElementById('hintBox').classList.add('hidden');
+  document.getElementById('answerBox').classList.add('hidden');
+  document.getElementById('showAnswerBtn').classList.remove('hidden');
+  document.getElementById('ratingButtons').classList.add('hidden');
+  document.getElementById('hintBtn').classList.toggle('hidden', !card.hint);
+}
+
+function showMCQ(card) {
+  document.getElementById('flashcardUI').classList.add('hidden');
+  document.getElementById('mcqUI').classList.remove('hidden');
+
+  document.getElementById('mcqQuestion').textContent = card.front;
+  document.getElementById('mcqExplanationText').textContent = card.explanation || '';
+
+  const optionsEl = document.getElementById('mcqOptions');
+  if (card.options) {
+    optionsEl.innerHTML = Object.entries(card.options).map(([k, v]) => `
+      <button onclick="selectMCQOption('${k}', '${card.correct_option}')"
+        id="opt-${k}"
+        class="nf-option w-full text-left px-4 py-3 text-sm text-nf-text-2">
+        <span class="font-medium text-nf-text mr-2">${k}.</span>${v}
+      </button>
+    `).join('');
+  }
+
+  document.getElementById('mcqExplanation').classList.add('hidden');
+  document.getElementById('mcqRatingButtons').classList.add('hidden');
+}
+
+function showHint() {
+  document.getElementById('hintBox').classList.remove('hidden');
+  document.getElementById('hintBtn').classList.add('hidden');
+}
+
+function revealAnswer() {
+  document.getElementById('answerBox').classList.remove('hidden');
+  document.getElementById('showAnswerBtn').classList.add('hidden');
+  document.getElementById('ratingButtons').classList.remove('hidden');
+}
+
+function selectMCQOption(selected, correct) {
+  ['A', 'B', 'C', 'D'].forEach(k => {
+    const btn = document.getElementById(`opt-${k}`);
+    if (!btn) return;
+    btn.disabled = true;
+    btn.classList.remove('nf-option');
+    if (k === correct) {
+      btn.classList.add('nf-option-correct');
+    } else if (k === selected && selected !== correct) {
+      btn.classList.add('nf-option-wrong');
+    }
+  });
+  document.getElementById('mcqExplanation').classList.remove('hidden');
+  document.getElementById('mcqRatingButtons').classList.remove('hidden');
+}
+
+async function submitRating(rating) {
+  const card = cards[currentIdx];
+  const responseTime = Date.now() - cardStartTime;
+
+  if (['easy', 'good'].includes(rating)) stats.easy++;
+  else stats.hard++;
+
+  try {
+    await fetch(`${API}/session/review/${card.card_id}`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ rating, response_time_ms: responseTime }),
+    });
+  } catch (e) {
+    console.error('Review submit failed:', e);
+  }
+
+  const nextIdx = currentIdx + 1;
+  if (nextIdx >= cards.length) {
+    showComplete();
+  } else {
+    showCard(nextIdx);
+  }
+}
+
+function showComplete() {
+  document.getElementById('sessionUI').classList.add('hidden');
+  document.getElementById('completeState').classList.remove('hidden');
+  document.getElementById('completeSummary').textContent =
+    `You reviewed ${cards.length} cards. Great work!`;
+  document.getElementById('statsEasy').textContent = stats.easy;
+  document.getElementById('statsHard').textContent = stats.hard;
+  document.getElementById('progressBar').style.width = '100%';
+}
+
+loadSession();
+</script>
+</body>
+</html>

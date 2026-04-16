@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Cards — NeverForget</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <script src="/static/theme.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = NF_TAILWIND_CONFIG;</script>
+  <link rel="stylesheet" href="/static/theme.css"/>
+</head>
+<body class="nf-noise min-h-screen font-body bg-nf-bg text-nf-text">
+
+<div class="max-w-5xl mx-auto px-4 py-8">
+
+  <!-- Header -->
+  <div class="flex items-center justify-between mb-6">
+    <div class="flex items-center gap-4">
+      <a href="/" class="text-nf-text-3 hover:text-nf-text text-sm transition">← Dashboard</a>
+      <h1 class="text-2xl font-bold font-heading text-nf-text">My Cards</h1>
+      <span id="totalBadge" class="text-xs bg-nf-card-alt text-nf-text-3 px-2 py-1 rounded-full">0 cards</span>
+    </div>
+    <a href="/add" class="bg-nf-primary hover:bg-nf-primary-h text-white text-sm font-medium px-4 py-2 rounded-lg transition">+ Add Content</a>
+  </div>
+
+  <!-- Filters -->
+  <div class="bg-nf-card border border-nf-border rounded-xl p-4 mb-6" style="box-shadow: var(--nf-shadow);">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <!-- Subject -->
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Subject</label>
+        <select id="filterSubject" onchange="loadCards()"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text nf-focus">
+          <option value="">All Subjects</option>
+        </select>
+      </div>
+      <!-- Topic -->
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Topic</label>
+        <select id="filterTopic" onchange="loadCards()"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text nf-focus">
+          <option value="">All Topics</option>
+        </select>
+      </div>
+      <!-- Status -->
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Status</label>
+        <select id="filterStatus" onchange="loadCards()"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text nf-focus">
+          <option value="">All</option>
+          <option value="new">New</option>
+          <option value="due">Due Today</option>
+          <option value="weak">Weak (&lt;60%)</option>
+          <option value="strong">Strong</option>
+        </select>
+      </div>
+      <!-- Sort -->
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Sort By</label>
+        <select id="filterSort" onchange="loadCards()"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text nf-focus">
+          <option value="newest">Newest First</option>
+          <option value="oldest">Oldest First</option>
+          <option value="weakest">Weakest First</option>
+        </select>
+      </div>
+      <!-- Search -->
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Search</label>
+        <input id="filterSearch" type="text" placeholder="Search cards..."
+          oninput="debounceSearch()"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text placeholder-nf-text-4 nf-focus"/>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cards Grid -->
+  <div id="cardsList" class="space-y-3">
+    <div class="text-center py-16 text-nf-text-3">Loading cards...</div>
+  </div>
+
+  <!-- Empty State -->
+  <div id="emptyState" class="hidden text-center py-16">
+    <div class="text-5xl mb-4">📭</div>
+    <p class="text-nf-text-2 mb-2">No cards found</p>
+    <p class="text-nf-text-3 text-sm">Try changing your filters or <a href="/add" class="text-nf-accent hover:underline">add new content</a>.</p>
+  </div>
+
+</div>
+
+<!-- Edit Modal -->
+<div id="editModal" class="fixed inset-0 flex items-center justify-center z-50 hidden" style="background: var(--nf-overlay);">
+  <div class="bg-nf-card rounded-2xl p-6 w-full max-w-lg mx-4 border border-nf-border-h max-h-[90vh] overflow-y-auto" style="box-shadow: var(--nf-shadow-lg);">
+    <div class="flex justify-between items-center mb-5">
+      <h2 class="text-lg font-bold text-nf-text font-heading">Edit Card</h2>
+      <button onclick="closeEditModal()" class="text-nf-text-3 hover:text-nf-text text-lg transition">✕</button>
+    </div>
+    <div id="editFields" class="space-y-4"></div>
+    <div class="flex gap-3 mt-5">
+      <button onclick="saveEdit()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl transition">Save Changes</button>
+      <button onclick="closeEditModal()" class="bg-nf-card-alt hover:bg-nf-border text-nf-text-3 px-5 py-2.5 rounded-xl transition text-sm">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+
+// ── Auth helper ──
+const TOKEN = localStorage.getItem('nf_token');
+if (!TOKEN) window.location.href = '/login';
+function authHeaders(extra = {}) {
+  return { 'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json', ...extra };
+}
+function handleAuthError(res) {
+  if (res.status === 401) { localStorage.clear(); window.location.href = '/login'; }
+  return res;
+}
+
+let allCards = [];
+let editingCardId = null;
+let searchTimeout = null;
+
+const STATUS_STYLE = {
+  new:    { cls: 'nf-badge nf-badge-new', label: 'New' },
+  due:    { cls: 'nf-badge nf-badge-due', label: 'Due' },
+  weak:   { cls: 'nf-badge nf-badge-weak', label: 'Weak' },
+  strong: { cls: 'nf-badge nf-badge-strong', label: 'Strong' },
+};
+
+function debounceSearch() {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(loadCards, 400);
+}
+
+async function loadCards() {
+  const subject = document.getElementById('filterSubject').value;
+  const topic = document.getElementById('filterTopic').value;
+  const status = document.getElementById('filterStatus').value;
+  const sort = document.getElementById('filterSort').value;
+  const search = document.getElementById('filterSearch').value.trim();
+
+  const params = new URLSearchParams({ sort });
+  if (subject) params.set('subject', subject);
+  if (topic) params.set('topic', topic);
+  if (status) params.set('status', status);
+  if (search) params.set('search', search);
+
+  try {
+    const res = handleAuthError(await fetch(`${API}/cards/?${params}`, { headers: authHeaders() }));
+    const data = await res.json();
+    allCards = data.cards;
+
+    document.getElementById('totalBadge').textContent = `${data.total} card${data.total !== 1 ? 's' : ''}`;
+
+    // Update filter dropdowns with available values (only on initial load)
+    updateDropdown('filterSubject', data.subjects);
+    updateDropdown('filterTopic', data.topics);
+
+    renderCards(data.cards);
+  } catch (e) {
+    console.error('Failed to load cards:', e);
+  }
+}
+
+function updateDropdown(id, values) {
+  const el = document.getElementById(id);
+  const current = el.value;
+  const firstOption = el.options[0].outerHTML;
+  el.innerHTML = firstOption + values.map(v =>
+    `<option value="${esc(v)}" ${v === current ? 'selected' : ''}>${esc(v)}</option>`
+  ).join('');
+}
+
+function esc(str) {
+  if (!str) return '';
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function renderCards(cards) {
+  const list = document.getElementById('cardsList');
+  const empty = document.getElementById('emptyState');
+
+  if (!cards.length) {
+    list.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  list.innerHTML = cards.map(c => {
+    const st = STATUS_STYLE[c.status] || STATUS_STYLE.new;
+    const retPct = Math.round(c.retrievability * 100);
+    const retColor = retPct >= 80 ? 'nf-ret-high' : retPct >= 50 ? 'nf-ret-mid' : 'nf-ret-low';
+    const barClass = retPct >= 80 ? 'nf-bar-high' : retPct >= 50 ? 'nf-bar-mid' : 'nf-bar-low';
+    const typeTag = c.card_type === 'flashcard'
+      ? '<span class="text-xs nf-badge nf-badge-flashcard px-2 py-0.5 rounded-full">Flashcard</span>'
+      : '<span class="text-xs nf-badge nf-badge-mcq px-2 py-0.5 rounded-full">MCQ</span>';
+
+    return `
+    <div class="bg-nf-card border border-nf-border rounded-xl p-4 hover:border-nf-border-h transition nf-lift" style="box-shadow: var(--nf-shadow);">
+      <!-- Top row: type, subject, status, actions -->
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          ${typeTag}
+          <span class="text-xs text-nf-accent">${esc(c.subject)}</span>
+          <span class="text-nf-text-4 text-xs">›</span>
+          <span class="text-xs text-nf-text-2">${esc(c.topic)}</span>
+          <span class="text-nf-text-4 text-xs">›</span>
+          <span class="text-xs text-nf-text-3 italic">${esc(c.concept)}</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0 ml-2">
+          <span class="text-xs px-2 py-0.5 rounded-full ${st.cls}">${st.label}</span>
+          <button onclick="openEditModal(${c.id})" class="text-nf-text-4 hover:text-nf-accent text-xs transition">✎ Edit</button>
+          <button onclick="deleteCard(${c.id})" class="text-nf-text-4 hover:text-red-500 text-xs transition">✕</button>
+        </div>
+      </div>
+
+      <!-- Card content -->
+      ${c.card_type === 'flashcard' ? `
+        <p class="text-sm text-nf-text mb-2">${esc(c.front)}</p>
+        <p class="text-xs text-nf-text-2">${esc(c.back)}</p>
+      ` : `
+        <p class="text-sm text-nf-text mb-2">${esc(c.front)}</p>
+        ${c.options ? `<div class="flex flex-wrap gap-1.5 mt-1">${Object.entries(c.options).map(([k, v]) =>
+          k === c.correct_option
+            ? `<span class="text-xs px-2 py-1 rounded" style="background: var(--nf-correct-bg); color: var(--nf-correct-text); border: 1px solid var(--nf-correct-border);">${k}. ${esc(v)}</span>`
+            : `<span class="text-xs px-2 py-1 rounded bg-nf-card-alt text-nf-text-3">${k}. ${esc(v)}</span>`
+        ).join('')}</div>` : ''}
+      `}
+
+      <!-- Bottom row: memory stats -->
+      <div class="flex items-center gap-4 mt-3 pt-3 border-t border-nf-border">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-nf-text-4">Retention:</span>
+          <span class="text-xs font-medium ${retColor}">${retPct}%</span>
+          <div class="w-16 h-1.5 bg-nf-card-alt rounded-full overflow-hidden">
+            <div class="h-full rounded-full ${barClass}" style="width:${retPct}%"></div>
+          </div>
+        </div>
+        <span class="text-xs text-nf-text-4">Reviews: ${c.review_count}</span>
+        ${c.next_review_date ? `<span class="text-xs text-nf-text-4">Next: ${new Date(c.next_review_date).toLocaleDateString()}</span>` : ''}
+        ${c.verified ? '<span class="text-xs" style="color: var(--nf-green-text);">✓ Verified</span>' : '<span class="text-xs" style="color: var(--nf-yellow-text);">AI Generated</span>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openEditModal(cardId) {
+  const card = allCards.find(c => c.id === cardId);
+  if (!card) return;
+  editingCardId = cardId;
+
+  const fields = document.getElementById('editFields');
+
+  if (card.card_type === 'flashcard') {
+    fields.innerHTML = `
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Question</label>
+        <textarea id="modal-front" rows="3"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text nf-focus resize-none">${esc(card.front)}</textarea>
+      </div>
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Hint</label>
+        <input id="modal-hint" type="text" value="${esc(card.hint || '')}"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text-2 nf-focus"/>
+      </div>
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Answer</label>
+        <textarea id="modal-back" rows="4"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text-2 nf-focus resize-none">${esc(card.back)}</textarea>
+      </div>
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" id="modal-verified" ${card.verified ? 'checked' : ''}
+          class="w-4 h-4 rounded bg-nf-input border-nf-input-b text-emerald-500 focus:ring-0"/>
+        <span class="text-sm text-nf-text-2">Mark as verified (I've confirmed this is accurate)</span>
+      </label>
+    `;
+  } else {
+    fields.innerHTML = `
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Question</label>
+        <textarea id="modal-front" rows="3"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text nf-focus resize-none">${esc(card.front)}</textarea>
+      </div>
+      ${['A','B','C','D'].map(k => `
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Option ${k}</label>
+        <input id="modal-opt${k}" type="text" value="${esc(card.options?.[k] || '')}"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text nf-focus"/>
+      </div>`).join('')}
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Correct Option</label>
+        <select id="modal-correct"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text nf-focus">
+          ${['A','B','C','D'].map(o => `<option value="${o}" ${card.correct_option === o ? 'selected' : ''}>${o}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="text-xs text-nf-text-3 uppercase tracking-wider">Explanation</label>
+        <textarea id="modal-explanation" rows="4"
+          class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text-2 nf-focus resize-none">${esc(card.explanation || '')}</textarea>
+      </div>
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" id="modal-verified" ${card.verified ? 'checked' : ''}
+          class="w-4 h-4 rounded bg-nf-input border-nf-input-b text-emerald-500 focus:ring-0"/>
+        <span class="text-sm text-nf-text-2">Mark as verified</span>
+      </label>
+    `;
+  }
+
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.add('hidden');
+  editingCardId = null;
+}
+
+async function saveEdit() {
+  if (!editingCardId) return;
+  const card = allCards.find(c => c.id === editingCardId);
+
+  const body = {
+    front: document.getElementById('modal-front').value.trim(),
+    verified: document.getElementById('modal-verified').checked,
+  };
+
+  if (card.card_type === 'flashcard') {
+    body.hint = document.getElementById('modal-hint').value.trim() || null;
+    body.back = document.getElementById('modal-back').value.trim();
+  } else {
+    body.options = {
+      A: document.getElementById('modal-optA').value.trim(),
+      B: document.getElementById('modal-optB').value.trim(),
+      C: document.getElementById('modal-optC').value.trim(),
+      D: document.getElementById('modal-optD').value.trim(),
+    };
+    body.correct_option = document.getElementById('modal-correct').value;
+    body.explanation = document.getElementById('modal-explanation').value.trim();
+    body.back = body.options[body.correct_option] || card.back;
+  }
+
+  try {
+    const res = await fetch(`${API}/cards/${editingCardId}`, {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      closeEditModal();
+      loadCards();
+    } else {
+      const err = await res.json();
+      alert('Save failed: ' + (err.detail || 'Unknown error'));
+    }
+  } catch (e) {
+    alert('Save failed: ' + e.message);
+  }
+}
+
+async function deleteCard(cardId) {
+  if (!confirm('Delete this card? This cannot be undone.')) return;
+
+  try {
+    const res = await fetch(`${API}/cards/${cardId}`, { method: 'DELETE', headers: authHeaders() });
+    if (res.ok) loadCards();
+  } catch (e) {
+    alert('Delete failed: ' + e.message);
+  }
+}
+
+// Also add a link to the cards page from the dashboard
+loadCards();
+</script>
+</body>
+</html>

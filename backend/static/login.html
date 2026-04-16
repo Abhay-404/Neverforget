@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login — NeverForget</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <script src="/static/theme.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = NF_TAILWIND_CONFIG;</script>
+  <link rel="stylesheet" href="/static/theme.css"/>
+</head>
+<body class="nf-noise min-h-screen font-body bg-nf-bg text-nf-text flex items-center justify-center">
+
+<div class="w-full max-w-sm mx-4">
+  <!-- Logo -->
+  <div class="text-center mb-8">
+    <h1 class="text-3xl font-bold font-heading nf-logo">NeverForget</h1>
+    <p class="text-nf-text-2 text-sm mt-1 tracking-wide">UPSC Revision OS</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="flex mb-6 bg-nf-card rounded-xl p-1 border border-nf-border" style="box-shadow: var(--nf-shadow);">
+    <button onclick="switchMode('login')" id="tab-login"
+      class="flex-1 py-2.5 text-sm font-medium rounded-lg nf-tab-pill-active transition">Login</button>
+    <button onclick="switchMode('signup')" id="tab-signup"
+      class="flex-1 py-2.5 text-sm font-medium rounded-lg nf-tab-pill-inactive transition">Sign Up</button>
+  </div>
+
+  <!-- Error -->
+  <div id="errorBox" class="hidden rounded-xl px-4 py-3 mb-4" style="background: var(--nf-error-bg); border: 1px solid var(--nf-error-border);">
+    <p class="text-sm" id="errorText" style="color: var(--nf-error-text);"></p>
+  </div>
+
+  <!-- Login Form -->
+  <div id="loginForm" class="space-y-4">
+    <div>
+      <label class="text-xs text-nf-text-2 uppercase tracking-wider">Email</label>
+      <input id="loginEmail" type="email" placeholder="you@example.com"
+        class="mt-1 w-full bg-nf-input border border-nf-border-h rounded-xl px-4 py-3 text-nf-text placeholder-nf-text-4 focus:outline-none nf-focus"/>
+    </div>
+    <div>
+      <label class="text-xs text-nf-text-2 uppercase tracking-wider">Password</label>
+      <input id="loginPassword" type="password" placeholder="••••••••"
+        onkeydown="if(event.key==='Enter') doLogin()"
+        class="mt-1 w-full bg-nf-input border border-nf-border-h rounded-xl px-4 py-3 text-nf-text placeholder-nf-text-4 focus:outline-none nf-focus"/>
+    </div>
+    <button onclick="doLogin()" id="loginBtn"
+      class="w-full bg-nf-primary hover:bg-nf-primary-h text-nf-text font-semibold py-3 rounded-xl transition" style="box-shadow: var(--nf-shadow);">
+      Login
+    </button>
+  </div>
+
+  <!-- Signup Form -->
+  <div id="signupForm" class="hidden space-y-4">
+    <div>
+      <label class="text-xs text-nf-text-2 uppercase tracking-wider">Name</label>
+      <input id="signupName" type="text" placeholder="Your name"
+        class="mt-1 w-full bg-nf-input border border-nf-border-h rounded-xl px-4 py-3 text-nf-text placeholder-nf-text-4 focus:outline-none nf-focus"/>
+    </div>
+    <div>
+      <label class="text-xs text-nf-text-2 uppercase tracking-wider">Email</label>
+      <input id="signupEmail" type="email" placeholder="you@example.com"
+        class="mt-1 w-full bg-nf-input border border-nf-border-h rounded-xl px-4 py-3 text-nf-text placeholder-nf-text-4 focus:outline-none nf-focus"/>
+    </div>
+    <div>
+      <label class="text-xs text-nf-text-2 uppercase tracking-wider">Password</label>
+      <input id="signupPassword" type="password" placeholder="At least 6 characters"
+        onkeydown="if(event.key==='Enter') doSignup()"
+        class="mt-1 w-full bg-nf-input border border-nf-border-h rounded-xl px-4 py-3 text-nf-text placeholder-nf-text-4 focus:outline-none nf-focus"/>
+    </div>
+    <button onclick="doSignup()" id="signupBtn"
+      class="w-full bg-emerald-600 hover:bg-emerald-500 text-nf-text font-semibold py-3 rounded-xl transition" style="box-shadow: var(--nf-shadow);">
+      Create Account
+    </button>
+  </div>
+</div>
+
+<script>
+const API = '';
+
+// If already logged in, go to dashboard
+if (localStorage.getItem('nf_token')) {
+  window.location.href = '/';
+}
+
+function switchMode(mode) {
+  document.getElementById('loginForm').classList.toggle('hidden', mode !== 'login');
+  document.getElementById('signupForm').classList.toggle('hidden', mode !== 'signup');
+  document.getElementById('tab-login').className = mode === 'login'
+    ? 'flex-1 py-2.5 text-sm font-medium rounded-lg nf-tab-pill-active transition'
+    : 'flex-1 py-2.5 text-sm font-medium rounded-lg nf-tab-pill-inactive transition';
+  document.getElementById('tab-signup').className = mode === 'signup'
+    ? 'flex-1 py-2.5 text-sm font-medium rounded-lg nf-tab-pill-active transition'
+    : 'flex-1 py-2.5 text-sm font-medium rounded-lg nf-tab-pill-inactive transition';
+  hideError();
+}
+
+function showError(msg) {
+  document.getElementById('errorBox').classList.remove('hidden');
+  document.getElementById('errorText').textContent = msg;
+}
+
+function hideError() {
+  document.getElementById('errorBox').classList.add('hidden');
+}
+
+async function doLogin() {
+  hideError();
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+
+  if (!email || !password) return showError('Please fill in all fields.');
+
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.textContent = 'Logging in...';
+
+  try {
+    const res = await fetch(`${API}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Login failed');
+
+    localStorage.setItem('nf_token', data.token);
+    localStorage.setItem('nf_user_name', data.name);
+    localStorage.setItem('nf_user_email', data.email);
+    window.location.href = '/';
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Login';
+  }
+}
+
+async function doSignup() {
+  hideError();
+  const name = document.getElementById('signupName').value.trim();
+  const email = document.getElementById('signupEmail').value.trim();
+  const password = document.getElementById('signupPassword').value;
+
+  if (!name || !email || !password) return showError('Please fill in all fields.');
+  if (password.length < 6) return showError('Password must be at least 6 characters.');
+
+  const btn = document.getElementById('signupBtn');
+  btn.disabled = true;
+  btn.textContent = 'Creating account...';
+
+  try {
+    const res = await fetch(`${API}/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Signup failed');
+
+    localStorage.setItem('nf_token', data.token);
+    localStorage.setItem('nf_user_name', data.name);
+    localStorage.setItem('nf_user_email', data.email);
+    window.location.href = '/';
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Create Account';
+  }
+}
+</script>
+</body>
+</html>

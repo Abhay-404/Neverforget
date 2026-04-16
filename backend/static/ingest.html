@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Add Content — NeverForget</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <script src="/static/theme.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = NF_TAILWIND_CONFIG;</script>
+  <link rel="stylesheet" href="/static/theme.css"/>
+</head>
+<body class="nf-noise min-h-screen font-body bg-nf-bg text-nf-text">
+
+<div class="max-w-3xl mx-auto px-4 py-8">
+
+  <!-- Header -->
+  <div class="flex items-center gap-4 mb-8">
+    <a href="/" class="text-nf-text-3 hover:text-nf-text text-sm transition">← Dashboard</a>
+    <h1 class="text-2xl font-bold font-heading text-nf-text">Add Content</h1>
+  </div>
+
+  <!-- Input Tabs -->
+  <div class="bg-nf-card border border-nf-border rounded-2xl overflow-hidden mb-6" style="box-shadow: var(--nf-shadow);">
+    <div class="flex border-b border-nf-border">
+      <button onclick="switchTab('text')" id="tab-text"
+        class="flex-1 py-3 text-sm font-medium border-b-2 nf-tab-active transition">
+        📝 Paste Text
+      </button>
+      <button onclick="switchTab('url')" id="tab-url"
+        class="flex-1 py-3 text-sm font-medium border-b-2 nf-tab-inactive hover:text-nf-text transition">
+        🔗 Website URL
+      </button>
+      <button onclick="switchTab('youtube')" id="tab-youtube"
+        class="flex-1 py-3 text-sm font-medium border-b-2 nf-tab-inactive hover:text-nf-text transition">
+        ▶️ YouTube
+      </button>
+    </div>
+
+    <div class="p-5">
+      <!-- Text Panel -->
+      <div id="panel-text">
+        <label class="text-xs text-nf-text-2 uppercase tracking-wider">Your Notes / Coaching Material</label>
+        <textarea id="textInput" rows="8" placeholder="Paste your coaching notes, NCERT paragraphs, newspaper articles — anything you want to revise later..."
+          class="mt-2 w-full bg-nf-input border border-nf-input-b rounded-xl px-4 py-3 text-nf-text text-sm placeholder-nf-text-4 focus:outline-none nf-focus resize-none"></textarea>
+        <button onclick="generatePreview('text')"
+          class="mt-3 w-full bg-nf-primary hover:bg-nf-primary-h text-white font-semibold py-3 rounded-xl transition">
+          Generate Study Cards →
+        </button>
+      </div>
+
+      <!-- URL Panel -->
+      <div id="panel-url" class="hidden">
+        <label class="text-xs text-nf-text-2 uppercase tracking-wider">Website URL</label>
+        <input id="urlInput" type="url" placeholder="https://www.thehindu.com/..."
+          class="mt-2 w-full bg-nf-input border border-nf-input-b rounded-xl px-4 py-3 text-nf-text text-sm placeholder-nf-text-4 focus:outline-none nf-focus"/>
+        <p class="text-nf-text-3 text-xs mt-2">Works with The Hindu, PIB, Wikipedia, government websites.</p>
+        <button onclick="generatePreview('url')"
+          class="mt-3 w-full bg-nf-primary hover:bg-nf-primary-h text-white font-semibold py-3 rounded-xl transition">
+          Fetch & Generate Cards →
+        </button>
+      </div>
+
+      <!-- YouTube Panel -->
+      <div id="panel-youtube" class="hidden">
+        <label class="text-xs text-nf-text-2 uppercase tracking-wider">YouTube Video URL</label>
+        <input id="ytInput" type="url" placeholder="https://www.youtube.com/watch?v=..."
+          oninput="showYtEmbed()"
+          class="mt-2 w-full bg-nf-input border border-nf-input-b rounded-xl px-4 py-3 text-nf-text text-sm placeholder-nf-text-4 focus:outline-none nf-focus"/>
+        <p class="text-nf-text-3 text-xs mt-2">Works with any UPSC lecture video — auto-detects transcript or listens to audio.</p>
+        <!-- Instant YouTube embed preview -->
+        <div id="ytPreviewEmbed" class="hidden mt-3 rounded-xl overflow-hidden border border-nf-border-h">
+          <div class="aspect-video">
+            <iframe id="ytPreviewIframe" class="w-full h-full" frameborder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen></iframe>
+          </div>
+        </div>
+        <button onclick="generatePreview('youtube')"
+          class="mt-3 w-full bg-nf-primary hover:bg-nf-primary-h text-white font-semibold py-3 rounded-xl transition">
+          Extract & Generate Cards →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div id="loadingState" class="hidden py-10">
+    <div class="bg-nf-card border border-nf-border rounded-2xl p-6 max-w-md mx-auto" style="box-shadow: var(--nf-shadow);">
+      <!-- Animated brain icon -->
+      <div class="flex justify-center mb-5">
+        <div class="relative">
+          <div class="w-16 h-16 rounded-full bg-nf-card-alt border-2 border-nf-primary flex items-center justify-center text-3xl animate-pulse">
+            🧠
+          </div>
+          <div class="absolute -top-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full animate-ping"></div>
+        </div>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="w-full bg-nf-card-alt rounded-full h-2 mb-3 overflow-hidden">
+        <div id="loadingBar" class="h-2 rounded-full nf-shimmer transition-all duration-700"
+          style="width: 0%;"></div>
+      </div>
+
+      <!-- Step text -->
+      <p class="text-sm text-center text-nf-text-2 font-medium" id="loadingText">Starting...</p>
+      <p class="text-xs text-center text-nf-text-3 mt-1" id="loadingSubText">This usually takes 15-30 seconds</p>
+
+      <!-- Steps checklist -->
+      <div class="mt-5 space-y-2" id="loadingSteps">
+        <div class="flex items-center gap-2" id="step-1">
+          <span class="text-nf-text-4 text-sm" id="step-1-icon">○</span>
+          <span class="text-nf-text-3 text-sm" id="step-1-text">Reading your content</span>
+        </div>
+        <div class="flex items-center gap-2" id="step-2">
+          <span class="text-nf-text-4 text-sm" id="step-2-icon">○</span>
+          <span class="text-nf-text-3 text-sm" id="step-2-text">Classifying subject & topic</span>
+        </div>
+        <div class="flex items-center gap-2" id="step-3">
+          <span class="text-nf-text-4 text-sm" id="step-3-icon">○</span>
+          <span class="text-nf-text-3 text-sm" id="step-3-text">Generating flashcards</span>
+        </div>
+        <div class="flex items-center gap-2" id="step-4">
+          <span class="text-nf-text-4 text-sm" id="step-4-icon">○</span>
+          <span class="text-nf-text-3 text-sm" id="step-4-text">Generating MCQs</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error State -->
+  <div id="errorState" class="hidden rounded-xl p-4 mb-6" style="background: var(--nf-error-bg); border: 1px solid var(--nf-error-border);">
+    <p class="text-sm" id="errorText" style="color: var(--nf-error-text);"></p>
+  </div>
+
+  <!-- Preview Section -->
+  <div id="previewSection" class="hidden">
+
+    <!-- YouTube Embed (shown only for YouTube videos) -->
+    <div id="videoEmbed" class="hidden mb-4">
+      <div class="bg-nf-card border border-nf-border rounded-2xl overflow-hidden" style="box-shadow: var(--nf-shadow);">
+        <div class="aspect-video">
+          <iframe id="videoIframe" class="w-full h-full" frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen></iframe>
+        </div>
+        <div class="px-4 py-3">
+          <p id="videoTitle" class="text-sm font-medium text-nf-text truncate"></p>
+          <div id="contentSourceBadge" class="mt-1"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Classification (editable) -->
+    <div class="bg-nf-card border border-nf-border rounded-2xl p-4 mb-4" style="box-shadow: var(--nf-shadow);">
+      <div class="flex items-center justify-between mb-3">
+        <p class="text-xs text-nf-text-2 uppercase tracking-wider">Classified As</p>
+        <span class="nf-badge nf-badge-warning">AI Generated — Verify & Edit</span>
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Subject</label>
+          <select id="prevSubject" onchange="onSubjectChange()"
+            style="appearance: auto; -webkit-appearance: menulist; cursor: pointer;"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-accent font-medium focus:outline-none nf-focus">
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Topic</label>
+          <select id="prevTopic"
+            style="appearance: auto; -webkit-appearance: menulist; cursor: pointer;"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text font-medium focus:outline-none nf-focus">
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Concept</label>
+          <input id="prevConcept" type="text"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text-2 italic focus:outline-none nf-focus"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cards List -->
+    <div id="cardsList" class="space-y-3 mb-3"></div>
+
+    <!-- Add Card Buttons -->
+    <div class="flex gap-2 mb-3">
+      <button onclick="addCard('flashcard')"
+        class="flex-1 border border-dashed border-nf-border hover:border-nf-accent text-nf-text-3 hover:text-nf-accent py-2.5 rounded-xl transition text-sm flex items-center justify-center gap-2">
+        + Add Flashcard
+      </button>
+      <button onclick="addCard('mcq')"
+        class="flex-1 border border-dashed border-nf-border hover:border-nf-accent text-nf-text-3 hover:text-nf-accent py-2.5 rounded-xl transition text-sm flex items-center justify-center gap-2">
+        + Add MCQ
+      </button>
+    </div>
+
+    <!-- Generate More -->
+    <button onclick="generateMoreCards()" id="generateMoreBtn"
+      class="w-full mb-5 bg-nf-card-alt hover:bg-nf-border text-nf-text-2 hover:text-nf-text font-medium py-2.5 rounded-xl transition text-sm border border-nf-border">
+      Generate More Cards from Same Content
+    </button>
+
+    <!-- Save Button -->
+    <div class="flex gap-3">
+      <button onclick="saveAllCards()"
+        class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl transition">
+        Save All Cards to My Revision
+      </button>
+      <button onclick="resetPage()"
+        class="bg-nf-card-alt hover:bg-nf-border text-nf-text-2 px-5 py-3 rounded-xl transition text-sm">
+        Cancel
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API = '';
+
+// ── Auth helper ──
+const TOKEN = localStorage.getItem('nf_token');
+if (!TOKEN) window.location.href = '/login';
+function authHeaders(extra = {}) {
+  return { 'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json', ...extra };
+}
+function handleAuthError(res) {
+  if (res.status === 401) { localStorage.clear(); window.location.href = '/login'; }
+  return res;
+}
+
+// ── UPSC Syllabus tree (mirrors backend) ──
+const UPSC_SYLLABUS = {
+  "History & Culture": ["Ancient India","Medieval India","Modern India (1757-1947)","World History","Art & Culture"],
+  "Geography": ["Physical Geography","Indian Geography","World Geography","Economic Geography"],
+  "Polity & Governance": ["Constitution & Amendments","Parliament & State Legislature","Judiciary","Federalism","Panchayati Raj","Rights & Issues"],
+  "Economy": ["Indian Economy Basics","Banking & Finance","Agriculture","Poverty & Planning","International Trade"],
+  "Environment & Ecology": ["Biodiversity","Climate Change","Conservation & Protected Areas","Environmental Laws & Agreements"],
+  "Science & Technology": ["Space Technology","Defence Technology","Biotechnology","IT & Computers"],
+  "Current Affairs": ["Government Schemes","National Events","International Events","Awards & Persons"],
+};
+
+function populateSubjectDropdown(selected) {
+  const sel = document.getElementById('prevSubject');
+  sel.innerHTML = Object.keys(UPSC_SYLLABUS).map(s =>
+    `<option value="${s}" ${s === selected ? 'selected' : ''}>${s}</option>`
+  ).join('');
+}
+
+function populateTopicDropdown(subject, selected) {
+  const sel = document.getElementById('prevTopic');
+  const topics = UPSC_SYLLABUS[subject] || [];
+  sel.innerHTML = topics.map(t =>
+    `<option value="${t}" ${t === selected ? 'selected' : ''}>${t}</option>`
+  ).join('');
+}
+
+function onSubjectChange() {
+  const subject = document.getElementById('prevSubject').value;
+  populateTopicDropdown(subject, '');
+  if (currentPreview) {
+    currentPreview.subject = subject;
+    currentPreview.topic = document.getElementById('prevTopic').value;
+  }
+}
+
+function showYtEmbed() {
+  const url = document.getElementById('ytInput').value.trim();
+  const match = url.match(/(?:v=|\/v\/|youtu\.be\/|embed\/|live\/)([a-zA-Z0-9_-]{11})/);
+  const embed = document.getElementById('ytPreviewEmbed');
+  const iframe = document.getElementById('ytPreviewIframe');
+  if (match) {
+    const newSrc = `https://www.youtube.com/embed/${match[1]}`;
+    if (iframe.src !== newSrc) iframe.src = newSrc;
+    embed.classList.remove('hidden');
+  } else {
+    embed.classList.add('hidden');
+    iframe.src = '';
+  }
+}
+
+let currentPreview = null;
+let currentRawContent = '';
+let currentSourceType = 'text';
+let currentSourceUrl = null;
+
+function switchTab(tab) {
+  ['text', 'url', 'youtube'].forEach(t => {
+    document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+    const btn = document.getElementById(`tab-${t}`);
+    if (t === tab) {
+      btn.classList.remove('nf-tab-inactive');
+      btn.classList.add('nf-tab-active');
+    } else {
+      btn.classList.remove('nf-tab-active');
+      btn.classList.add('nf-tab-inactive');
+    }
+  });
+}
+
+async function generatePreview(type) {
+  let content = '', url = null;
+
+  if (type === 'text') {
+    content = document.getElementById('textInput').value.trim();
+    if (!content) return alert('Please paste some content first.');
+    currentRawContent = content;
+  } else if (type === 'url') {
+    url = document.getElementById('urlInput').value.trim();
+    if (!url) return alert('Please enter a URL.');
+    currentSourceUrl = url;
+    currentRawContent = url;
+  } else if (type === 'youtube') {
+    url = document.getElementById('ytInput').value.trim();
+    if (!url) return alert('Please enter a YouTube URL.');
+    currentSourceUrl = url;
+    currentRawContent = url;
+  }
+
+  currentSourceType = type;
+
+  document.getElementById('previewSection').classList.add('hidden');
+  document.getElementById('errorState').classList.add('hidden');
+  document.getElementById('loadingState').classList.remove('hidden');
+
+  startLoadingProgress(type);
+
+  try {
+    const body = type === 'text' ? { content } : { url };
+
+    const res = handleAuthError(await fetch(`${API}/ingest/${type}/preview`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(body),
+    }));
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || 'Something went wrong');
+    }
+
+    currentPreview = await res.json();
+    stopLoadingProgress();
+    await new Promise(r => setTimeout(r, 400)); // brief pause to show 100%
+    renderPreview(currentPreview);
+  } catch (e) {
+    stopLoadingProgress();
+    document.getElementById('errorState').classList.remove('hidden');
+    document.getElementById('errorText').textContent = '⚠️ ' + e.message;
+  } finally {
+    document.getElementById('loadingState').classList.add('hidden');
+  }
+}
+
+let loadingInterval = null;
+
+function startLoadingProgress(type) {
+  const steps = [
+    { pct: 10, text: type === 'url' ? 'Fetching webpage...' : type === 'youtube' ? 'Analyzing video...' : 'Reading your content...', sub: type === 'youtube' ? 'Extracting transcript or downloading audio' : 'Parsing and preparing text', step: 1 },
+    { pct: 30, text: 'Classifying subject & topic...', sub: 'AI is analyzing the content domain', step: 2 },
+    { pct: 55, text: 'Generating flashcards...', sub: 'Creating active recall questions', step: 3 },
+    { pct: 80, text: 'Generating MCQs...', sub: 'Building UPSC-pattern questions', step: 4 },
+    { pct: 92, text: 'Almost done...', sub: 'Packaging your study cards', step: 4 },
+  ];
+
+  let idx = 0;
+  const bar = document.getElementById('loadingBar');
+  const mainText = document.getElementById('loadingText');
+  const subText = document.getElementById('loadingSubText');
+
+  // Reset
+  bar.style.width = '0%';
+  for (let s = 1; s <= 4; s++) {
+    document.getElementById(`step-${s}-icon`).textContent = '○';
+    document.getElementById(`step-${s}-text`).className = 'text-nf-text-3 text-sm';
+  }
+
+  // Advance one step at a time on an interval
+  function advance() {
+    if (idx >= steps.length) return;
+    const step = steps[idx];
+
+    bar.style.width = step.pct + '%';
+    mainText.textContent = step.text;
+    subText.textContent = step.sub;
+
+    // Mark previous steps as done
+    for (let s = 1; s < step.step; s++) {
+      document.getElementById(`step-${s}-icon`).textContent = '✓';
+      document.getElementById(`step-${s}-icon`).className = 'text-green-400 text-sm';
+      document.getElementById(`step-${s}-text`).className = 'text-green-400/70 text-sm line-through';
+    }
+
+    // Mark current step as active
+    document.getElementById(`step-${step.step}-icon`).textContent = '⟳';
+    document.getElementById(`step-${step.step}-icon`).className = 'text-blue-400 text-sm animate-spin';
+    document.getElementById(`step-${step.step}-text`).className = 'text-blue-300 text-sm font-medium';
+
+    idx++;
+  }
+
+  advance(); // first step immediately
+  loadingInterval = setInterval(advance, 5000); // advance every 5s
+}
+
+function stopLoadingProgress() {
+  if (loadingInterval) {
+    clearInterval(loadingInterval);
+    loadingInterval = null;
+  }
+  // Mark all steps done
+  const bar = document.getElementById('loadingBar');
+  bar.style.width = '100%';
+  for (let s = 1; s <= 4; s++) {
+    document.getElementById(`step-${s}-icon`).textContent = '✓';
+    document.getElementById(`step-${s}-icon`).className = 'text-green-400 text-sm';
+    document.getElementById(`step-${s}-text`).className = 'text-green-400/70 text-sm line-through';
+  }
+}
+
+function esc(str) {
+  if (!str) return '';
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function renderPreview(data) {
+  // Hide the instant YT preview (input panel) — the preview section has its own embed
+  document.getElementById('ytPreviewEmbed').classList.add('hidden');
+  document.getElementById('ytPreviewIframe').src = '';
+
+  // Show YouTube embed if video_id exists
+  const embedEl = document.getElementById('videoEmbed');
+  if (data.video_id) {
+    embedEl.classList.remove('hidden');
+    document.getElementById('videoIframe').src =
+      `https://www.youtube.com/embed/${data.video_id}`;
+    document.getElementById('videoTitle').textContent = data.video_title || '';
+
+    // Content source badge
+    const badge = document.getElementById('contentSourceBadge');
+    const sourceMap = {
+      transcript: { text: 'Generated from video transcript', cls: 'nf-badge nf-badge-strong' },
+      audio: { text: 'Generated from audio analysis (no transcript available)', cls: 'nf-badge nf-badge-on-track' },
+      metadata: { text: 'Generated from video title & description only (no transcript or audio)', cls: 'nf-badge nf-badge-warning' },
+    };
+    const src = sourceMap[data.content_source] || sourceMap.metadata;
+    badge.innerHTML = `<span class="${src.cls}">${src.text}</span>`;
+  } else {
+    embedEl.classList.add('hidden');
+  }
+
+  populateSubjectDropdown(data.subject);
+  populateTopicDropdown(data.subject, data.topic);
+  document.getElementById('prevConcept').value = data.concept;
+
+  const list = document.getElementById('cardsList');
+  list.innerHTML = data.cards.map((card, i) => `
+    <div class="bg-nf-card border border-nf-border rounded-2xl p-4" id="card-${i}" style="box-shadow: var(--nf-shadow);">
+      <div class="flex justify-between items-start mb-3">
+        <span class="${card.card_type === 'flashcard' ? 'nf-badge nf-badge-flashcard' : 'nf-badge nf-badge-mcq'}">
+          ${card.card_type === 'flashcard' ? '⚡ Flashcard' : '📋 MCQ'}
+        </span>
+        <div class="flex gap-2">
+          <button onclick="editCard(${i})" class="text-nf-text-3 hover:text-nf-accent text-xs transition">✎ Edit</button>
+          <button onclick="removeCard(${i})" class="text-nf-text-3 hover:text-red-500 text-xs transition">✕ Remove</button>
+        </div>
+      </div>
+
+      <!-- View Mode -->
+      <div id="card-view-${i}">
+      ${card.card_type === 'flashcard' ? `
+        <div class="space-y-2">
+          <div>
+            <p class="text-xs text-nf-text-3 uppercase tracking-wider mb-1">Question</p>
+            <p class="text-sm text-nf-text">${esc(card.front)}</p>
+          </div>
+          ${card.hint ? `<div><p class="text-xs text-nf-text-3 uppercase tracking-wider mb-1">Hint</p><p class="text-xs text-nf-text-2 italic">${esc(card.hint)}</p></div>` : ''}
+          <div>
+            <p class="text-xs text-nf-text-3 uppercase tracking-wider mb-1">Answer</p>
+            <p class="text-sm text-nf-text-2">${esc(card.back)}</p>
+          </div>
+        </div>
+      ` : `
+        <div class="space-y-2">
+          <p class="text-sm text-nf-text mb-2">${esc(card.front)}</p>
+          ${card.options ? Object.entries(card.options).map(([k, v]) =>
+            k === card.correct_option
+              ? `<p class="text-xs px-3 py-1.5 rounded-lg" style="background: var(--nf-correct-bg); color: var(--nf-correct-text); border: 1px solid var(--nf-correct-border); border-radius: 8px; padding: 4px 12px; font-size: 0.75rem;">${k}. ${v}</p>`
+              : `<p class="text-xs px-3 py-1.5 rounded-lg bg-nf-card-alt text-nf-text-3">${k}. ${v}</p>`
+          ).join('') : ''}
+          ${card.explanation ? `<p class="text-xs text-nf-text-3 mt-2 italic">${esc(card.explanation).substring(0, 200)}...</p>` : ''}
+        </div>
+      `}
+      </div>
+
+      <!-- Edit Mode (hidden by default) -->
+      <div id="card-edit-${i}" class="hidden space-y-3">
+      ${card.card_type === 'flashcard' ? `
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Question</label>
+          <textarea id="edit-front-${i}" rows="2"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text focus:outline-none nf-focus resize-none">${esc(card.front)}</textarea>
+        </div>
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Hint</label>
+          <input id="edit-hint-${i}" type="text" value="${esc(card.hint || '')}"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text-2 focus:outline-none nf-focus"/>
+        </div>
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Answer</label>
+          <textarea id="edit-back-${i}" rows="3"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text-2 focus:outline-none nf-focus resize-none">${esc(card.back)}</textarea>
+        </div>
+      ` : `
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Question</label>
+          <textarea id="edit-front-${i}" rows="2"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text focus:outline-none nf-focus resize-none">${esc(card.front)}</textarea>
+        </div>
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Option A</label>
+          <input id="edit-optA-${i}" type="text" value="${esc(card.options?.A || '')}"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text focus:outline-none nf-focus"/>
+        </div>
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Option B</label>
+          <input id="edit-optB-${i}" type="text" value="${esc(card.options?.B || '')}"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text focus:outline-none nf-focus"/>
+        </div>
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Option C</label>
+          <input id="edit-optC-${i}" type="text" value="${esc(card.options?.C || '')}"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text focus:outline-none nf-focus"/>
+        </div>
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Option D</label>
+          <input id="edit-optD-${i}" type="text" value="${esc(card.options?.D || '')}"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text focus:outline-none nf-focus"/>
+        </div>
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Correct Option</label>
+          <select id="edit-correct-${i}"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text focus:outline-none nf-focus">
+            ${['A','B','C','D'].map(o => `<option value="${o}" ${card.correct_option === o ? 'selected' : ''}>${o}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-nf-text-3 uppercase tracking-wider">Explanation</label>
+          <textarea id="edit-explanation-${i}" rows="3"
+            class="mt-1 w-full bg-nf-input border border-nf-input-b rounded-lg px-3 py-2 text-sm text-nf-text-2 focus:outline-none nf-focus resize-none">${esc(card.explanation || '')}</textarea>
+        </div>
+      `}
+        <div class="flex gap-2 pt-1">
+          <button onclick="saveCardEdit(${i})"
+            class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-4 py-2 rounded-lg transition">Save</button>
+          <button onclick="cancelCardEdit(${i})"
+            class="bg-nf-card-alt hover:bg-nf-border text-nf-text-3 text-xs px-4 py-2 rounded-lg transition">Cancel</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  // Show/hide "Generate More" based on whether we have real content
+  const moreBtn = document.getElementById('generateMoreBtn');
+  if (currentSourceType === 'text') {
+    moreBtn.classList.remove('hidden');
+  } else {
+    moreBtn.classList.add('hidden');
+  }
+
+  document.getElementById('previewSection').classList.remove('hidden');
+}
+
+function addCard(type) {
+  if (!currentPreview) return;
+  const blank = type === 'flashcard'
+    ? { card_type: 'flashcard', front: '', hint: '', back: '' }
+    : { card_type: 'mcq', front: '', options: { A: '', B: '', C: '', D: '' }, correct_option: 'A', explanation: '', back: '' };
+  currentPreview.cards.push(blank);
+  renderPreview(currentPreview);
+  // Auto-open edit mode on the new card
+  const newIdx = currentPreview.cards.length - 1;
+  editCard(newIdx);
+  // Scroll to it
+  document.getElementById(`card-${newIdx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function removeCard(index) {
+  currentPreview.cards.splice(index, 1);
+  renderPreview(currentPreview);
+}
+
+function editCard(index) {
+  document.getElementById(`card-view-${index}`).classList.add('hidden');
+  document.getElementById(`card-edit-${index}`).classList.remove('hidden');
+}
+
+function cancelCardEdit(index) {
+  document.getElementById(`card-edit-${index}`).classList.add('hidden');
+  document.getElementById(`card-view-${index}`).classList.remove('hidden');
+}
+
+function saveCardEdit(index) {
+  const card = currentPreview.cards[index];
+  card.front = document.getElementById(`edit-front-${index}`).value.trim();
+  card.back = document.getElementById(`edit-back-${index}`)?.value.trim() || card.back;
+
+  if (card.card_type === 'flashcard') {
+    card.hint = document.getElementById(`edit-hint-${index}`).value.trim() || null;
+  } else {
+    card.options = {
+      A: document.getElementById(`edit-optA-${index}`).value.trim(),
+      B: document.getElementById(`edit-optB-${index}`).value.trim(),
+      C: document.getElementById(`edit-optC-${index}`).value.trim(),
+      D: document.getElementById(`edit-optD-${index}`).value.trim(),
+    };
+    card.correct_option = document.getElementById(`edit-correct-${index}`).value;
+    card.explanation = document.getElementById(`edit-explanation-${index}`).value.trim();
+    card.back = card.options[card.correct_option] || card.back;
+  }
+
+  renderPreview(currentPreview);
+}
+
+async function saveAllCards() {
+  if (!currentPreview || currentPreview.cards.length === 0) return;
+
+  // Read user-edited classification from dropdowns
+  const editedSubject = document.getElementById('prevSubject').value;
+  const editedTopic = document.getElementById('prevTopic').value;
+  const editedConcept = document.getElementById('prevConcept').value.trim() || currentPreview.concept;
+
+  const body = {
+    subject: editedSubject,
+    topic: editedTopic,
+    concept: editedConcept,
+    raw_content: currentRawContent,
+    source_type: currentSourceType,
+    source_url: currentSourceUrl,
+    cards: currentPreview.cards,
+  };
+
+  try {
+    const res = await fetch(`${API}/ingest/save`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(body),
+    });
+    const result = await res.json();
+    if (res.ok) {
+      window.location.href = `/?saved=${result.cards_saved}`;
+    } else {
+      alert('Save failed: ' + (result.detail || 'Unknown error'));
+    }
+  } catch (e) {
+    alert('Save failed: ' + e.message);
+  }
+}
+
+async function generateMoreCards() {
+  if (!currentPreview || !currentRawContent) return;
+
+  const btn = document.getElementById('generateMoreBtn');
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⟳ Generating more cards...';
+  btn.classList.add('opacity-60', 'cursor-not-allowed');
+
+  const existingQuestions = currentPreview.cards.map(c => c.front).filter(Boolean);
+
+  try {
+    const res = handleAuthError(await fetch(`${API}/ingest/generate-more`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        content: currentRawContent,
+        subject: document.getElementById('prevSubject').value,
+        topic: document.getElementById('prevTopic').value,
+        concept: document.getElementById('prevConcept').value.trim() || currentPreview.concept,
+        existing_questions: existingQuestions,
+      }),
+    }));
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || 'Failed to generate more cards');
+    }
+
+    const moreData = await res.json();
+    const newCards = moreData.cards || [];
+
+    if (newCards.length === 0) {
+      alert('No additional cards could be generated from this content.');
+      return;
+    }
+
+    currentPreview.cards.push(...newCards);
+    renderPreview(currentPreview);
+
+    // Scroll to first new card
+    const firstNewIdx = currentPreview.cards.length - newCards.length;
+    document.getElementById(`card-${firstNewIdx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) {
+    alert('Error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+    btn.classList.remove('opacity-60', 'cursor-not-allowed');
+  }
+}
+
+function resetPage() {
+  currentPreview = null;
+  document.getElementById('previewSection').classList.add('hidden');
+  document.getElementById('videoEmbed').classList.add('hidden');
+  document.getElementById('videoIframe').src = '';
+  document.getElementById('textInput').value = '';
+  document.getElementById('urlInput').value = '';
+  document.getElementById('ytInput').value = '';
+}
+</script>
+</body>
+</html>
